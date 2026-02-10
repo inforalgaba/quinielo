@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Quiniela COAC 2026 – Finalistas</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+    body{font-family:sans-serif;background:#121212;color:#eee;padding:10px;max-width:600px;margin:auto}
+    h1,h2,h3{color:#facc15;text-align:center;text-shadow: 2px 2px 4px #000;}
+    .caja{background:#1e1e1e;border-radius:12px;padding:15px;margin-bottom:15px;border: 1px solid #333;}
+    .grupo{display:flex;justify-content:space-between;padding:12px;background:#252525;border-radius:6px;margin:8px 0;cursor:pointer;border:1px solid transparent}
+    .selected{background:#3d3200;border-color:#facc15;color:#facc15;font-weight:bold}
+    button{width:100%;padding:14px;margin-top:10px;font-size:16px;color:white;border:none;border-radius:8px;font-weight:bold;cursor:pointer}
+    .btn-wa{background:#25D366}
+    .btn-admin{background:#6b21a8}
+    .hidden{display:none}
+    input{background:#000;color:#facc15;border:1px solid #444;padding:12px;width:100%;box-sizing:border-box;border-radius:8px;margin-bottom:10px}
+    table{width:100%;background:#252525;border-radius:8px;overflow:hidden;border-collapse:collapse}
+    th,td{text-align:left;padding:12px;border-bottom:1px solid #333}
+    th{background:#6b21a8}
+    .hit{color:#4ade80;font-weight:bold}
+    .miss{color:#f87171;text-decoration:line-through;opacity:0.6}
+</style>
+</head>
+<body>
+
+<h1>🏆 QUINIELA COAC 2026</h1>
+
+<div class="caja">
+    <h2>📊 Clasificación</h2>
+    <table id="tablaRanking">
+        <thead><tr><th>Pos</th><th>Nombre</th><th>Pts</th></tr></thead>
+        <tbody id="bodyRanking"></tbody>
+    </table>
+</div>
+
+<div id="app">
+    <div class="caja">
+        <h3>Tu Apuesta</h3>
+        <input id="nombre" placeholder="Tu nombre...">
+    </div>
+    <div id="lista"></div>
+    <div class="caja">
+        <button onclick="enviarWA()" class="btn-wa">📲 Enviar mi apuesta por WhatsApp</button>
+    </div>
+</div>
+
+<div id="admin" class="hidden">
+    <div class="caja" style="border:2px solid #facc15">
+        <h2>⚙️ Gestión</h2>
+        <textarea id="inputCod" style="width:100%;height:60px;background:#000;color:#0f0" placeholder="Pega el código de WhatsApp aquí..."></textarea>
+        <button onclick="addUser()" style="background:#0ea5e9">Registrar Participante</button>
+        <hr>
+        <button onclick="saveOficial()" class="btn-admin">Guardar Resultados Jurado</button>
+        <button onclick="borrar()" style="background:#991b1b;margin-top:20px;font-size:10px">Resetear Todo</button>
+    </div>
+</div>
+
+<p style="text-align:center;color:#222;cursor:pointer;padding:20px" onclick="entrar()">🔒 Admin</p>
+
+<script>
+const DATOS = {
+ "Coros": ["El sindicato","Dame Veneno","La ciudad perfecta","ADN","El reino de los cielos","La carnicería","Las mil maravillas","La esencia","¡Qué pechá de paja!","Los mentirosos"],
+ "Comparsas": ["La palabra de Cádiz","El desguace","El manicomio","La Camorra","La marea","Las muñecas","El hombre de hojalata","El patriota","Los humanos","Los locos","OBDC. Me quedo contigo","Las jorobadas","Los hijos de Cádiz","El jovencito Frankenstein","Los pájaros carpinteros","DSSA3","La carne-vale","Los invisibles","La biblioteca","La condená"],
+ "Chirigotas": ["Los hombres de Paco","Los semicuraos","Los Camerún de la isla","Nos hemos venío arriba","Seguimos cayendo mal","Los Robins","Una chirigota en teoría","Los cadisapiens (La involución)","Los antiguos","La purga: los que no pasan","Los niños con nombre","Los Compay","Piensa mal y acertarás: los desconfiaos","Los muerting planner","Los Amish del mono","Los que van a coger papas","Los camper del sur","Los quince en las algas","Los que la tienen de mármol","SSSHHHHH!!"],
+ "Cuartetos": ["El despertar de la fuerza, abre el ojete","Crónica de una muerte más que anunciada","Los Latin King de la calle Paskin","¡Que no vengan!"]
+};
+
+let miSel = { "Coros":[], "Comparsas":[], "Chirigotas":[], "Cuartetos":[] };
+let db = JSON.parse(localStorage.getItem('coac26_final')) || { jugadores: [], oficial: [] };
+
+function pintar() {
+    const cont = document.getElementById("lista");
+    cont.innerHTML = "";
+    for(let m in DATOS) {
+        let h = `<div class="caja"><h3>${m} (${miSel[m].length}/4)</h3>`;
+        DATOS[m].forEach(g => {
+            const css = miSel[m].includes(g) ? "grupo selected" : "grupo";
+            h += `<div class="${css}" onclick="sel('${m}','${g}')">${g}</div>`;
+        });
+        cont.innerHTML += h + `</div>`;
+    }
+}
+
+function sel(m, g) {
+    if(miSel[m].includes(g)) miSel[m] = miSel[m].filter(x => x !== g);
+    else if(miSel[m].length < 4) miSel[m].push(g);
+    pintar();
+}
+
+function enviarWA() {
+    const n = document.getElementById("nombre").value.trim();
+    if(!n) return alert("Pon tu nombre");
+    let t = [];
+    for(let m in miSel) t = t.concat(miSel[m]);
+    const cod = btoa(JSON.stringify({n:n, a:t}));
+    window.open(`https://wa.me/?text=${encodeURIComponent("COAC26:"+n+"\nCOD_"+cod+"_END")}`);
+}
+
+function rank() {
+    const b = document.getElementById("bodyRanking");
+    b.innerHTML = "";
+    let l = db.jugadores.map(j => {
+        let p = 0;
+        j.a.forEach(g => { if(db.oficial.includes(g)) p++; });
+        return { n:j.n, p:p, a:j.a };
+    }).sort((a,b) => b.p - a.p);
+    
+    l.forEach((f, i) => {
+        b.innerHTML += `<tr onclick="this.nextElementSibling.classList.toggle('hidden')"><td>${i+1}º</td><td>${f.n}</td><td>${f.p}</td></tr>
+        <tr class="hidden"><td colspan="3" style="font-size:12px;background:#111">${f.a.map(g => db.oficial.includes(g)?`<span class="hit">✅ ${g}</span>` : `• ${g}`).join("<br>")}</td></tr>`;
+    });
+}
+
+function entrar() {
+    if(prompt("PIN:") === "coac2026") {
+        document.getElementById("app").classList.add("hidden");
+        document.getElementById("admin").classList.remove("hidden");
+        miSel = { "Coros":[], "Comparsas":[], "Chirigotas":[], "Cuartetos":[] };
+        db.oficial.forEach(g => { for(let m in DATOS) if(DATOS[m].includes(g)) miSel[m].push(g); });
+        pintar();
+    }
+}
+
+function addUser() {
+    try {
+        const raw = document.getElementById("inputCod").value;
+        const c = raw.split("COD_")[1].split("_END")[0];
+        const o = JSON.parse(atob(c));
+        const idx = db.jugadores.findIndex(j => j.n === o.n);
+        if(idx >= 0) db.jugadores[idx] = o; else db.jugadores.push(o);
+        localStorage.setItem('coac26_final', JSON.stringify(db));
+        location.reload();
+    } catch(e) { alert("Código no válido"); }
+}
+
+function saveOficial() {
+    let t = [];
+    for(let m in miSel) t = t.concat(miSel[m]);
+    db.oficial = t;
+    localStorage.setItem('coac26_final', JSON.stringify(db));
+    location.reload();
+}
+
+function borrar() { if(confirm("¿Reset?")) { localStorage.clear(); location.reload(); } }
+
+pintar();
+rank();
+</script>
+</body>
+</html>
